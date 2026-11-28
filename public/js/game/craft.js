@@ -74,30 +74,49 @@ function craftBook(){ const c=S.hero, keys=[...SKS[c].map((s,i)=>'a'+i),...PSV[c
 
 const canPay=c=>Object.keys(c).every(k=>k==='gold'?S.gold>=c[k]:resN(k)>=c[k]);
 function pay(c){ for(const k in c){ if(k==='gold') S.gold-=c[k]; else S.res[k]-=c[k]; } }
-function costHTML(c){ return `<div class="crcost">${Object.keys(c).map(k=>{ const have=k==='gold'?S.gold:resN(k), lack=have<c[k];
-  return `<span class="${lack?'lack':''}" title="${k==='gold'?T('Золото'):RES_BY[k].name}">${k==='gold'?'<span class="coin"></span>':`<img src="${resIcon(k)}" alt="">`}${k==='gold'?fmt(c[k]):`${fmt(have)}/${fmt(c[k])}`}</span>`; }).join('')}</div>`; }
 
-/* ---------- интерфейс: вкладка «Крафт» ---------- */
-let CR_CAT='gear', CR_SLOT='weapon', CR_RAR=0;
+/* ---------- интерфейс: вкладка «Крафт» (окно мастерской в духе MMORPG) ---------- */
+let CR_CAT='gear', CR_SLOT='weapon', CR_RAR=0, CR_BUSY=false;
+let ANVIL_IC=null;
+function anvilIcon(){ if(ANVIL_IC) return ANVIL_IC;
+  const M=["........................","..kkkkkkkkkkkkkkkkkkkk..",".kHHHHHHHHHHHHHHHHHHHHk.","kHhhhhhhhhhhhhhhhhhhhHHk","kkkkHHHHHHHHHHHHHHHHkkk.","...kkkHHHHHHHHHHHHkkk...",".....kAAAAAAAAAAAAk.....","......kAAAAAAAAAAk......","......kAaaaaaaaaAk......",".....kAAAAAAAAAAAAk.....","...kkaaaaaaaaaaaaaakk...","..kkkkkkkkkkkkkkkkkkkk.."];
+  const P={k:'#0c0810',H:'#6a7080',h:'#b8c0d0',A:'#4e5462',a:'#343846'}, Z=4;
+  const c=document.createElement('canvas'); c.width=24*Z; c.height=12*Z; const x=c.getContext('2d');
+  M.forEach((r,j)=>{ for(let i=0;i<24;i++){ const ch=r[i]; if(ch==='.') continue; x.fillStyle=P[ch]; x.fillRect(i*Z,j*Z,Z,Z);} });
+  return ANVIL_IC=c.toDataURL(); }
+/* ячейки реагентов: иконка в гнезде, внизу «есть/нужно» */
+function reagHTML(c,full){ return `<div class="rgs ${full?'full':''}">${Object.keys(c).map(k=>{ const gold=k==='gold', have=gold?S.gold:resN(k), lack=have<c[k], R=gold?null:RES_BY[k];
+  const ic=gold?'<span class="coin"></span>':`<img src="${resIcon(k)}" alt="">`, nm=gold?T('Золото'):R.name;
+  return full?`<div class="rg ${lack?'lack':''}" title="${nm}"><span class="rgi" style="--gc:${gold?'#f3b94a':R.col}">${ic}</span><span class="rgn"><b>${nm}</b><small>${gold?fmt(c[k]):`${fmt(have)} / ${fmt(c[k])}`}</small></span></div>`
+             :`<span class="rgm ${lack?'lack':''}" title="${nm}: ${fmt(have)} / ${fmt(c[k])}" style="--gc:${gold?'#f3b94a':R.col}">${ic}<i>${fmt(c[k])}</i></span>`; }).join('')}</div>`; }
+function recipeCard(o){   // o: {icon,big,rar,col,name,sub,cost,id,has}
+  const ok=!o.has&&canPay(o.cost);
+  return `<div class="rcp ${o.has?'own':''} ${ok?'ready':''}" style="--rc:${o.col}"><span class="rcpi ${o.big?'big':''}"><img src="${o.icon}" alt=""></span>
+    <div class="rcpb"><b>${o.name}</b><small>${o.sub}</small>${o.has?`<em class="rcpown">✔ ${T("Уже есть")}</em>`:reagHTML(o.cost,false)}</div>
+    ${o.has?'':`<button class="crbtn sm" data-craft="${o.id}" ${ok?'':'disabled'}>${ok?T('Создать'):T('Мало')}</button>`}</div>`; }
 function craftHTML(){
-  let h=`<div class="frame crres-f" style="margin-top:12px"><div class="ftitle">${T("Ресурсы")}</div><div class="crres">${RES.map(R=>`<div class="crr" title="${R.name}"><img src="${resIcon(R.id)}" alt=""><b style="color:${R.col}">${fmt(resN(R.id))}</b><small>${R.name}</small></div>`).join('')}</div>
-    <p class="crhint">${T("Ресурсы падают с монстров: руда — везде, остальное — в своей локации, сердца — только с боссов.")} ${T("Здесь:")} ${(()=>{ const {cur,prev}=locRes(S.zone); return [RES_BY.ore,RES_BY[cur],prev&&RES_BY[prev]].filter(Boolean).map(R=>`<img src="${resIcon(R.id)}" alt="">${R.name}`).join(', '); })()}</p></div>`;
-  const cat=(id,l)=>`<button class="chip ${CR_CAT===id?'on':''}" data-crcat="${id}">${l}</button>`;
-  h+=`<div class="chips crcats">${cat('gear',T('Снаряжение'))}${cat('cons',T('Расходники'))}${cat('pet',T('Питомцы'))}${cat('cape',T('Плащи'))}</div>`;
+  const tabs=[['gear',T('Кузница'),itemIcon(S.hero,'weapon',3)],['cons',T('Алхимия'),potIcon(POTS[0].col)],['pet',T('Питомцы'),petIcon(PETS[0])],['cape',T('Плащи'),capeIcon(CAPES[2])]];
+  let h=`<div class="crhead"><img src="${anvilIcon()}" alt=""><div><b>${T("Мастерская")}</b><small>${T("Создавай снаряжение, зелья, питомцев и плащи из добычи с монстров")}</small></div></div>
+    <div class="crtabs" role="tablist">${tabs.map(([id,l,ic])=>`<button class="${CR_CAT===id?'on':''}" data-crcat="${id}" role="tab" aria-selected="${CR_CAT===id}"><img src="${ic}" alt=""><span>${l}</span></button>`).join('')}</div>`;
   if(CR_CAT==='gear'){
-    const lvl=Math.max(1,S.zone), L=locOf(lvl), c=gearCost(CR_RAR), R=RAR[CR_RAR];
-    h+=`<div class="frame crgear"><div class="ftitle">${T("Кузница")}</div>
-      <div class="crslots">${SLOTS.map(s=>`<button class="slot r${CR_RAR} ${CR_SLOT===s?'sel':''}" data-crslot="${s}" aria-label="${SLOT_RU[s]}"><img src="${itemIcon(S.hero,s,CR_RAR)}" alt=""></button>`).join('')}</div>
-      <div class="crrars">${RAR.map((r,i)=>`<button class="${CR_RAR===i?'on':''}" data-crrar="${i}" style="--rc:${r.col}">${r.name}</button>`).join('')}</div>
-      <div class="crout"><div class="ic"><img src="${itemIcon(S.hero,CR_SLOT,CR_RAR)}" alt=""></div><div><b style="color:${R.col}">${gradeName(S.hero,CR_SLOT,CR_RAR)}</b><small>${R.name} · ${SLOT_RU[CR_SLOT]} ${T("· ур.")} ${lvl} · ${HEROES[S.hero].name}</small><small>${T("Комплект:")} ${L.name} · ${T("параметры случайные")}</small></div></div>
-      ${costHTML(c)}<button class="pbtn crgo" data-craft="gear" ${canPay(c)?'':'disabled'}>⚒ ${T("Выковать")}</button></div>`;
+    const lvl=Math.max(1,S.zone), L=locOf(lvl), c=gearCost(CR_RAR), R=RAR[CR_RAR], ok=canPay(c);
+    h+=`<div class="crwin" style="--rc:${R.col}">
+      <div class="crstage r${CR_RAR}" id="crStage"><div class="rays"></div>${'<i class="ember"></i>'.repeat(7)}
+        <div class="crbig"><img src="${itemIcon(S.hero,CR_SLOT,CR_RAR)}" alt=""></div><img class="anvil" src="${anvilIcon()}" alt=""><div class="flash"></div></div>
+      <div class="crname"><b>${gradeName(S.hero,CR_SLOT,CR_RAR)}</b><small>${R.name} · ${SLOT_RU[CR_SLOT]} ${T("· ур.")} ${lvl}</small><small>${HEROES[S.hero].name} · ${T("Комплект:")} ${L.name}</small></div>
+      <div class="crsec">${T("Предмет")}</div>
+      <div class="crslots">${SLOTS.map(s=>`<button class="${CR_SLOT===s?'on':''}" data-crslot="${s}" aria-label="${SLOT_RU[s]}" title="${SLOT_RU[s]}"><img src="${itemIcon(S.hero,s,CR_RAR)}" alt=""></button>`).join('')}</div>
+      <div class="crsec">${T("Качество")}</div>
+      <div class="crgems">${RAR.map((r,i)=>`<button class="${CR_RAR===i?'on':''}" data-crrar="${i}" style="--gc:${r.col}" aria-label="${r.name}" title="${r.name}"><i></i></button>`).join('')}</div>
+      <div class="crsec">${T("Реагенты")}</div>${reagHTML(c,true)}
+      <button class="crbtn" data-craft="gear" ${ok?'':'disabled'}>${ok?`⚒ ${T("Выковать")}`:T('Не хватает реагентов')}</button>
+      <p class="crnote">${T("параметры случайные")}</p></div>`;
   } else if(CR_CAT==='cons'){
-    h+=`<div class="crlist">`+CR_CONS.map(r=>{ const c=r.cost();
-      return `<div class="crrow"><img class="cri" src="${r.icon()}" alt=""><div class="info"><b style="color:${r.col}">${r.name()}</b><small>${r.desc()}</small>${costHTML(c)}</div><button class="pbtn" data-craft="${r.id}" ${canPay(c)?'':'disabled'}>${T("Создать")}</button></div>`; }).join('')+`</div>`;
+    h+=`<div class="rcps">`+CR_CONS.map(r=>recipeCard({icon:r.icon(),col:r.col,name:r.name(),sub:r.desc(),cost:r.cost(),id:r.id})).join('')+`</div>`;
   } else {
     const K=KIND[CR_CAT], so=K.st();
-    h+=`<div class="crlist">`+K.list().map(P=>{ const c=ownCost(P.rar), has=!!so.own[P.id];
-      return `<div class="crrow r${P.rar}"><img class="cri big" src="${K.icon(P)}" alt=""><div class="info"><b style="color:${RAR[P.rar].col}">${P.name}</b><small>${RAR[P.rar].name} · ${Object.entries(P.buff).map(([k,v])=>`${PB_TXT[k][0]} +${v}${PB_TXT[k][1]}`).join(', ')}</small>${has?'':costHTML(c)}</div>${has?`<button class="pbtn on" disabled>${T("Есть")}</button>`:`<button class="pbtn" data-craft="${CR_CAT}:${P.id}" ${canPay(c)?'':'disabled'}>${T("Создать")}</button>`}</div>`; }).join('')+`</div>`;
+    h+=`<div class="rcps">`+K.list().map(P=>recipeCard({icon:K.icon(P),big:1,col:RAR[P.rar].col,name:P.name,
+      sub:`${RAR[P.rar].name} · ${Object.entries(P.buff).map(([k,v])=>`${PB_TXT[k][0]} +${v}${PB_TXT[k][1]}`).join(', ')}`,cost:ownCost(P.rar),id:CR_CAT+':'+P.id,has:!!so.own[P.id]})).join('')+`</div>`;
   }
   return h;
 }
@@ -118,5 +137,8 @@ $('list').addEventListener('click',ev=>{
   const cc=ev.target.closest('[data-crcat]'); if(cc){ CR_CAT=cc.dataset.crcat; renderPanel(); return; }
   const cs=ev.target.closest('[data-crslot]'); if(cs){ CR_SLOT=cs.dataset.crslot; renderPanel(); return; }
   const cr=ev.target.closest('[data-crrar]'); if(cr){ CR_RAR=+cr.dataset.crrar; renderPanel(); return; }
-  const cd=ev.target.closest('[data-craft]'); if(cd&&!cd.disabled){ craftDo(cd.dataset.craft); return; }
+  const cd=ev.target.closest('[data-craft]'); if(!cd||cd.disabled||CR_BUSY) return;
+  if(cd.dataset.craft==='gear'){ const st=$('crStage'); CR_BUSY=true; if(st) st.classList.add('forging'); SND.play('hit',true,true);   // удар молота
+    setTimeout(()=>{ CR_BUSY=false; craftDo('gear'); },520); return; }
+  craftDo(cd.dataset.craft);
 });

@@ -703,5 +703,14 @@ I18N.en={
 "Падает только с боссов. Нужно для редкого крафта.": "Drops only from bosses. Needed for rare crafts.",
 "Падает с монстров в локации": "Drops from monsters in",
 "Используется в крафте.": "Used in crafting.",
-"Открыть крафт": "Open crafting"
+"Открыть крафт": "Open crafting",
+"Уже есть": "Owned",
+"Мало": "Need more",
+"Алхимия": "Alchemy",
+"Мастерская": "Workshop",
+"Создавай снаряжение, зелья, питомцев и плащи из добычи с монстров": "Craft gear, potions, pets and capes from monster loot",
+"Предмет": "Item",
+"Качество": "Quality",
+"Реагенты": "Reagents",
+"Не хватает реагентов": "Not enough reagents"
 };
