@@ -698,5 +698,10 @@ I18N.en={
 "Создано": "Crafted",
 "для крафта": "for crafting",
 "только с босса": "bosses only",
-"Крафт": "Craft"
+"Крафт": "Craft",
+"Падает с монстров во всех локациях. Нужна почти для любого крафта.": "Drops from monsters in every location. Needed for almost any craft.",
+"Падает только с боссов. Нужно для редкого крафта.": "Drops only from bosses. Needed for rare crafts.",
+"Падает с монстров в локации": "Drops from monsters in",
+"Используется в крафте.": "Used in crafting.",
+"Открыть крафт": "Open crafting"
 };

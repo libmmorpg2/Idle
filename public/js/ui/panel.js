@@ -19,8 +19,8 @@ function renderPanel(){
   if(S.tab==='reborn') S.tab='hero';
   const list=$('list'); const tab=S.tab;
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===(sheetOpen?tab:'battle')));
-  $('sheetTitle').textContent={hero:T('Улучшения'),skill:T('Умения'),bag:T('Сумка'),map:T('Локации'),shop:T('Магазин'),profile:T('Профиль')}[tab]||T('Герой');
-  $('mult').style.visibility=(tab==='bag'||tab==='map'||tab==='shop'||tab==='profile')?'hidden':'visible';
+  $('sheetTitle').textContent={hero:T('Улучшения'),skill:T('Умения'),bag:T('Сумка'),map:T('Локации'),shop:T('Магазин'),craft:T('Крафт'),profile:T('Профиль')}[tab]||T('Герой');
+  $('mult').style.visibility=(tab==='bag'||tab==='map'||tab==='shop'||tab==='craft'||tab==='profile')?'hidden':'visible';
   document.querySelectorAll('#mult button').forEach(b=>b.classList.toggle('on',+b.dataset.m===S.mult));
   let h='', sec='';
   if(tab==='hero'){
@@ -46,8 +46,9 @@ function renderPanel(){
       ${ln?upBtn('bps-'+p.id,`data-p="${p.id}"`,key):learnBtn(key,locked)}</div>`;
     });
   } else if(tab==='bag'){
-    h+=`<div class="ptabs"><button type="button" data-btab="bag" class="${BTAB==='bag'?'on':''}">🎒 ${T("Сумка")}</button><button type="button" data-btab="craft" class="${BTAB==='craft'?'on':''}">⚒ ${T("Крафт")}</button></div>`;
-    h+=BTAB==='craft'?craftHTML():bagHTML();
+    h+=bagHTML();
+  } else if(tab==='craft'){
+    h+=craftHTML();
   } else if(tab==='shop'){
     h+=shopHTML();
   } else if(tab==='map'){

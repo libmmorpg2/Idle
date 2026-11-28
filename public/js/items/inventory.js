@@ -3,6 +3,7 @@ const BAG_MAX=200;
 function stackList(){
   const L=[]; if(S.stones>0) L.push({id:'stone',n:S.stones});
   if(S.inv.scr.n>0) L.push({id:'scr0',n:S.inv.scr.n}); if(S.inv.scr.s>0) L.push({id:'scr1',n:S.inv.scr.s});
+  for(const R of RES) if(resN(R.id)>0) L.push({id:'res:'+R.id,n:resN(R.id),res:R.id});
   for(const c of Object.keys(HEROES)) for(const k in (S.books[c]||{})) if(S.books[c][k]>0) L.push({id:'bk:'+c+':'+k,n:S.books[c][k],c,k});
   return L;
 }
@@ -11,17 +12,19 @@ function stackInfo(st){
   if(st.id==='stone') return {img:STONE_ICON,name:T('Осколок души'),col:'#7af0ff',r:2,desc:T('Нужен для улучшения характеристик с 5-го уровня во вкладке «Герой». Цена удваивается с каждым уровнем: 1, 2, 4, 8…')};
   if(st.id==='scr0') return {img:scrollIcon(0),name:T('Свиток заточки'),col:'#ffd27a',r:4,desc:T('Заточка вещи: открой вещь и нажми «Заточить». При провале вещь сгорает.')};
   if(st.id==='scr1') return {img:scrollIcon(1),name:T('Безопасный свиток'),col:'#5ff0ff',r:5,desc:T('Заточка вещи без риска: при провале заточка снижается на 1, вещь остаётся.')};
+  if(st.res){ const R=RES_BY[st.res]; return {img:resIcon(R.id),name:R.name,col:R.col,r:R.id==='core'?4:R.id==='ore'?0:2,res:1,desc:resDesc(R.id)}; }
   return {img:bookIcon(st.c,st.k),name:(T('Книга:')+' ')+bookName(st.c,st.k),col:'#f3d27a',r:3,cls:st.c,desc:`${T("Изучает навык «")}${bookName(st.c,st.k)}${T("» для класса")} ${HEROES[st.c].name}.`};
 }
 function openStack(id){
   const st=stackList().find(x=>x.id===id); if(!st) return; const inf=stackInfo(st), md=$('modal');
-  let act='';
+  let act=inf.res?`<button id="stCraft">⚒ ${T("Открыть крафт")}</button>`:'';
   if(st.c){ const own=st.c===S.hero, learned=isL(st.c,st.k), need=st.k[0]==='a'?SKS[st.c][+st.k.slice(1)].unlock:PSV[st.c].find(p=>'p'+p.id===st.k).unlock;
     act= learned?`<button disabled>${T("Уже изучено")}</button>`: !own?`<button disabled>${T("Только для:")} ${HEROES[st.c].name}</button>`: S.lvl<need?`<button disabled>${T("Нужен уровень")} ${need}</button>`:`<button id="stUse">${T("Изучить")}</button>`; }
   md.innerHTML=`<div class="card item-card"><div class="ic"><img src="${inf.img}" alt=""></div><h2 style="color:${inf.col}">${inf.name}</h2><p>${T("В сумке:")} <b style="color:var(--fg)">×${st.n}</b></p>${inf.cls?`<p class="cls" style="color:${CLS_COL[inf.cls]}">${T("Класс:")} ${HEROES[inf.cls].name}</p>`:''}<p>${inf.desc}</p><div class="ibtn">${act}<button id="stClose" class="sec-btn">${T("Закрыть")}</button></div></div>`;
   md.hidden=false; const close=()=>{ md.hidden=true; renderPanel(); };
   $('stClose').onclick=close; md.onclick=e=>{ if(e.target===md) close(); };
   if($('stUse')) $('stUse').onclick=()=>{ learnKey(st.k); close(); };
+  if($('stCraft')) $('stCraft').onclick=()=>{ md.hidden=true; S.tab='craft'; $('list').scrollTop=0; renderPanel(); };
 }
 function invInit(){
   S.inv=S.inv||{bag:[],eq:emptyEq(),next:1};

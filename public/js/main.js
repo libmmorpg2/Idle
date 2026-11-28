@@ -29,6 +29,7 @@ window.addEventListener('pagehide',()=>save(true));
 
 function sndBtnSync(){}
 $('shopBtn').addEventListener('click',e=>{ e.stopPropagation(); S.tab='shop'; $('list').scrollTop=0; setSheet(true); });
+$('craftBtn').addEventListener('click',e=>{ e.stopPropagation(); S.tab='craft'; $('list').scrollTop=0; setSheet(true); });
 document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||b.disabled||b.closest('.buy,[data-gbuy],[data-potdrink],.sk')) return; SND.play('click'); },true);
 
 function start(data){

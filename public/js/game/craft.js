@@ -1,7 +1,7 @@
 /* ---------- ресурсы и крафт ----------
    Ресурсы падают с монстров (dropRes в dropLoot) и копятся в S.res.
    Руда падает везде, у каждой локации свой материал, сердца — только с боссов.
-   Во вкладке «Сумка» → «Крафт» за ресурсы создаются снаряжение, свитки, осколки, зелья, книги, питомцы и плащи.
+   Ресурсы лежат в сумке стопками. Во вкладке «Крафт» (кнопка под «Магазином») за ресурсы создаются снаряжение, свитки, осколки, зелья, книги, питомцы и плащи.
    Шансы и цены — в RES_DROP и рецептах ниже. */
 const RES=[
   {id:'ore',  name:T('Железная руда'),    col:'#b8c0cc',dk:'#5e6672',hi:'#ffffff',map:"............|....####....|...#oo###...|..#oo#####..|..#o####o##.|.##########.|.###o#####..|..######o#..|...#####....|............|............|............"},
@@ -24,6 +24,9 @@ function resIcon(id){ if(RES_IC[id]) return RES_IC[id]; const R=RES_BY[id];
   R.map.split('|').forEach((row,y)=>{ for(let i=0;i<12;i++){ const ch=row[i]; if(!ch||ch==='.') continue; x.fillStyle=ch==='o'?R.hi:R.col; x.fillRect(i,y,1,1);} });
   x.globalCompositeOperation='source-atop'; x.fillStyle=R.dk; x.fillRect(0,9,12,3); x.globalCompositeOperation='source-over';
   return RES_IC[id]=c.toDataURL(); }
+function resDesc(id){ if(id==='ore') return T('Падает с монстров во всех локациях. Нужна почти для любого крафта.');
+  if(id==='core') return T('Падает только с боссов. Нужно для редкого крафта.');
+  const L=LOCS.find(l=>LOC_RES[l.id]===id); return `${T("Падает с монстров в локации")} «${L.name}». ${T("Используется в крафте.")}`; }
 function resAdd(id,n){ if(n<=0) return; const s=resSt(); s[id]=(s[id]||0)+n; }
 function locRes(z){ const i=LOCS.indexOf(locOf(z)); return {cur:LOC_RES[LOCS[i].id], prev:i>0?LOC_RES[LOCS[i-1].id]:null}; }
 const rInt=([a,b])=>a+Math.floor(Math.random()*(b-a+1));
@@ -38,7 +41,7 @@ function dropRes(e){
   got.forEach(([id,n],k)=>{ resAdd(id,n); const R=RES_BY[id];
     floats.push({x:e.x+rnd(-10,10),y:enemyTop(e)-78-k*11,text:`+${n} ${R.name}`,col:R.col,size:9,life:1.4,vy:-20});
     for(let i=0;i<5;i++) parts.push({x:e.x,y:enemyY(e)-6,vx:rnd(-30,30),vy:rnd(-90,-40),life:rnd(.4,.8),max:.8,col:R.col,s:1.5,g:160}); });
-  if(got.length && sheetOpen && S.tab==='bag' && BTAB==='craft') renderPanel();
+  if(got.length && sheetOpen && (S.tab==='bag'||S.tab==='craft')) renderPanel();
 }
 /* ресурсы за офлайн: та же средняя добыча, что и в бою */
 function offlineRes(kills,z){ const {cur,prev}=locRes(z), out={};
@@ -74,10 +77,10 @@ function pay(c){ for(const k in c){ if(k==='gold') S.gold-=c[k]; else S.res[k]-=
 function costHTML(c){ return `<div class="crcost">${Object.keys(c).map(k=>{ const have=k==='gold'?S.gold:resN(k), lack=have<c[k];
   return `<span class="${lack?'lack':''}" title="${k==='gold'?T('Золото'):RES_BY[k].name}">${k==='gold'?'<span class="coin"></span>':`<img src="${resIcon(k)}" alt="">`}${k==='gold'?fmt(c[k]):`${fmt(have)}/${fmt(c[k])}`}</span>`; }).join('')}</div>`; }
 
-/* ---------- интерфейс: Сумка → Крафт ---------- */
-let BTAB='bag', CR_CAT='gear', CR_SLOT='weapon', CR_RAR=0;
+/* ---------- интерфейс: вкладка «Крафт» ---------- */
+let CR_CAT='gear', CR_SLOT='weapon', CR_RAR=0;
 function craftHTML(){
-  let h=`<div class="frame crres-f"><div class="ftitle">${T("Ресурсы")}</div><div class="crres">${RES.map(R=>`<div class="crr" title="${R.name}"><img src="${resIcon(R.id)}" alt=""><b style="color:${R.col}">${fmt(resN(R.id))}</b><small>${R.name}</small></div>`).join('')}</div>
+  let h=`<div class="frame crres-f" style="margin-top:12px"><div class="ftitle">${T("Ресурсы")}</div><div class="crres">${RES.map(R=>`<div class="crr" title="${R.name}"><img src="${resIcon(R.id)}" alt=""><b style="color:${R.col}">${fmt(resN(R.id))}</b><small>${R.name}</small></div>`).join('')}</div>
     <p class="crhint">${T("Ресурсы падают с монстров: руда — везде, остальное — в своей локации, сердца — только с боссов.")} ${T("Здесь:")} ${(()=>{ const {cur,prev}=locRes(S.zone); return [RES_BY.ore,RES_BY[cur],prev&&RES_BY[prev]].filter(Boolean).map(R=>`<img src="${resIcon(R.id)}" alt="">${R.name}`).join(', '); })()}</p></div>`;
   const cat=(id,l)=>`<button class="chip ${CR_CAT===id?'on':''}" data-crcat="${id}">${l}</button>`;
   h+=`<div class="chips crcats">${cat('gear',T('Снаряжение'))}${cat('cons',T('Расходники'))}${cat('pet',T('Питомцы'))}${cat('cape',T('Плащи'))}</div>`;
@@ -112,7 +115,6 @@ function craftDo(id){
   pay(c); const name=r.give()||r.name(); SND.play('buy'); banner(T('Создано'),name,1.4); save(); renderPanel();
 }
 $('list').addEventListener('click',ev=>{
-  const bt=ev.target.closest('[data-btab]'); if(bt){ BTAB=bt.dataset.btab; renderPanel(); return; }
   const cc=ev.target.closest('[data-crcat]'); if(cc){ CR_CAT=cc.dataset.crcat; renderPanel(); return; }
   const cs=ev.target.closest('[data-crslot]'); if(cs){ CR_SLOT=cs.dataset.crslot; renderPanel(); return; }
   const cr=ev.target.closest('[data-crrar]'); if(cr){ CR_RAR=+cr.dataset.crrar; renderPanel(); return; }
