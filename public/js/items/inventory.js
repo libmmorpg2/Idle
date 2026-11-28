@@ -84,6 +84,7 @@ function dropBook(e){
   save(); if(sheetOpen && (S.tab==='bag'||S.tab==='skill')) renderPanel();
 }
 function dropLoot(e){
+  dropRes(e);
   dropBook(e);
   dropStone(e);
   dropScroll(e);

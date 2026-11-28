@@ -38,7 +38,8 @@ function lootHTML(L,zz){
   h+=`<div class="dsec">${T("Ресурсы")}</div><div class="dl">`+
     row(STONE_ICON,T('Осколок души'),'#7af0ff',stoneChance(zn)*100)+
     row(scrollIcon(0),T('Свиток заточки'),'#ffd27a',SCR_PCT[0])+
-    row(scrollIcon(1),T('Безопасный свиток'),'#5ff0ff',SCR_PCT[1])+`</div>`;
+    row(scrollIcon(1),T('Безопасный свиток'),'#5ff0ff',SCR_PCT[1])+
+    (()=>{ const {cur,prev}=locRes(zn); return row(resIcon('ore'),RES_BY.ore.name,RES_BY.ore.col,RES_DROP.ore*100,T('для крафта'))+row(resIcon(cur),RES_BY[cur].name,RES_BY[cur].col,RES_DROP.loc*100,T('для крафта'))+(prev?row(resIcon(prev),RES_BY[prev].name,RES_BY[prev].col,RES_DROP.prev*100,T('для крафта')):'')+row(resIcon('core'),RES_BY.core.name,RES_BY.core.col,100,T('только с босса')); })()+`</div>`;
   h+=`<div class="dsec">${T("Книги навыков")}</div><div class="dl">`;
   for(const c of order){ const keys=[...SKS[c].map((s,i)=>'a'+i),...PSV[c].map(p=>'p'+p.id)]; const un=keys.filter(k=>!isL(c,k)); const pool=un.length?un:keys;
     for(const k of keys){ const inPool=pool.includes(k); h+= inPool? row(bookIcon(c,k),(T('Книга:')+' ')+bookName(c,k),'#f3d27a',bookPct(zn)*pCls(c)/pool.length,HEROES[c].name) : `<div class="drow off"><img src="${bookIcon(c,k)}" alt=""><span class="dn">${T("Книга:")} ${bookName(c,k)}<small>${HEROES[c].name}</small></span><b>${T("изучено")}</b></div>`; } }

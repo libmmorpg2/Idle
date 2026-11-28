@@ -46,7 +46,8 @@ function renderPanel(){
       ${ln?upBtn('bps-'+p.id,`data-p="${p.id}"`,key):learnBtn(key,locked)}</div>`;
     });
   } else if(tab==='bag'){
-    h+=bagHTML();
+    h+=`<div class="ptabs"><button type="button" data-btab="bag" class="${BTAB==='bag'?'on':''}">🎒 ${T("Сумка")}</button><button type="button" data-btab="craft" class="${BTAB==='craft'?'on':''}">⚒ ${T("Крафт")}</button></div>`;
+    h+=BTAB==='craft'?craftHTML():bagHTML();
   } else if(tab==='shop'){
     h+=shopHTML();
   } else if(tab==='map'){
