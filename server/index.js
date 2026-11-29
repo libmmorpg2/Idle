@@ -10,6 +10,7 @@ const referralsModule = require('./referrals');
 const botModule = require('./bot');
 const gramModule = require('./gram');
 const adminModule = require('./admin');
+const dungeonsModule = require('./dungeons');
 
 const env = process.env;
 const PORT = +env.PORT || 3000;
@@ -164,6 +165,7 @@ api.put('/save', auth, async (req, res, next) => {
 api.use('/chat', chatRouter(pool, auth));
 api.use('/friends', auth, referrals.router);
 api.use('/gram', auth, gram.router);
+api.use('/dng', auth, dungeonsModule(pool));
 app.use('/api', api);
 app.use('/tg/webhook', bot.router);
 app.use('/admin', admin.router);

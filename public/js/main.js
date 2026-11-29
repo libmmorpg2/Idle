@@ -29,6 +29,7 @@ window.addEventListener('pagehide',()=>save(true));
 
 function sndBtnSync(){}
 $('shopBtn').addEventListener('click',e=>{ e.stopPropagation(); S.tab='shop'; $('list').scrollTop=0; setSheet(true); });
+$('dngBtn').addEventListener('click',e=>{ e.stopPropagation(); S.tab='dng'; $('list').scrollTop=0; setSheet(true); });
 $('craftBtn').addEventListener('click',e=>{ e.stopPropagation(); S.tab='craft'; $('list').scrollTop=0; setSheet(true); });
 document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||b.disabled||b.closest('.buy,[data-gbuy],[data-potdrink],.sk')) return; SND.play('click'); },true);
 
@@ -43,7 +44,7 @@ function start(data){
   if(!S.picked) openPicker(true);
   if(typeof sndBtnSync==='function') sndBtnSync(); if(typeof SND!=='undefined') SND.apply();
   last=performance.now(); requestAnimationFrame(loop);
-  chatStart(); friendsLoad(); gramHud(); gramLoad();
+  chatStart(); friendsLoad(); dngLoad(); gramHud(); gramLoad();
   setInterval(()=>{ if(!document.hidden) gramLoad(); },60000);   // баланс GRAM и подарки от администрации
 }
 try{ window.claude?.hot?.snapshot?.(()=>({S})); }catch(e){}
