@@ -61,7 +61,9 @@ const cookieOpts = req => req.secure
 
 function auth(req, res, next) {
   const h = req.headers.authorization || '';
-  const id = readToken(h.startsWith('Bearer ') ? h.slice(7) : getCookie(req, COOKIE));
+  // EventSource не умеет слать заголовки, поэтому поток подземелья принимает токен и в ?t=
+  const q = req.method === 'GET' && /\/dng\/stream$/.test(req.path) && typeof req.query.t === 'string' ? req.query.t : null;
+  const id = readToken(h.startsWith('Bearer ') ? h.slice(7) : q || getCookie(req, COOKIE));
   if (!id) return res.status(401).json({ error: 'unauthorized' });
   req.tgId = id;
   next();

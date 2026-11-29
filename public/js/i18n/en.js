@@ -787,5 +787,15 @@ I18N.en={
 "Заходи: Подземелья": "Join via Dungeons",
 "Приглашение отправлено": "Invitation sent",
 "Не отправлено": "Not sent",
-"Сообщение в общем чате": "Message in global chat"
+"Сообщение в общем чате": "Message in global chat",
+"Пал в бою": "Fallen",
+"Вы пали": "You have fallen",
+"Возрождение через 10 с": "Reviving in 10 s",
+"Босс подземелья!": "Dungeon boss!",
+"Волна": "Wave",
+"Босс готовит удар!": "The boss is winding up!",
+"Точно?": "Sure?",
+"Провокация": "Taunt",
+"Смертельный удар": "Deadly strike",
+"Лечебное зелье": "Healing potion"
 };

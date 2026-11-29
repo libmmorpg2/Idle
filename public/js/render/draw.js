@@ -60,31 +60,7 @@ function drawFx(x){
   ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.imageSmoothingEnabled=false;
   ctx.drawImage(img,fx,fy,fw,fh,snap(x.x-ax*s),snap(x.y-bot*s),fw*s,fh*s); ctx.restore();
 }
-function draw(){
-  const th=themeOf(S.zone);
-  if(!layers||layerTheme!==th){ layers=genLayers(th); layerTheme=th; }
-  ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
-  const sx=shake?(Math.random()-.5)*shake:0, sy=shake?(Math.random()-.5)*shake:0;
-  ctx.setTransform(k,0,0,k,sx*k,sy*k);
-  ctx.drawImage(layers.sky,0,0,WW+4,WH);
-  drawTiled(layers.stars,scroll*0.03);
-  const mx=WW*0.8, my=46;
-  const mg=ctx.createRadialGradient(mx,my,4,mx,my,46); mg.addColorStop(0,'rgba(255,220,210,.35)'); mg.addColorStop(1,'rgba(255,220,210,0)');
-  ctx.fillStyle=mg; ctx.fillRect(mx-50,my-50,100,100);
-  ctx.fillStyle=th.moon; ctx.beginPath(); ctx.arc(mx,my,13,0,7); ctx.fill();
-  ctx.fillStyle='rgba(0,0,0,.12)'; ctx.fillRect(mx-5,my-4,4,3); ctx.fillRect(mx+3,my+3,3,3);
-  drawTiled(layers.far,scroll*0.15);
-  drawTiled(layers.mid,scroll*0.45);
-  drawTiled(layers.gr,scroll);
-  for(let i=0;i<4;i++){
-    const fx=((i*170-fogT*8-scroll*0.6)%(WW+200)+WW+200)%(WW+200)-100;
-    const fg=ctx.createRadialGradient(fx,GY-20,4,fx,GY-20,90);
-    fg.addColorStop(0,`rgba(${th.fog},.10)`); fg.addColorStop(1,`rgba(${th.fog},0)`);
-    ctx.fillStyle=fg; ctx.fillRect(fx-90,GY-110,180,140);
-  }
-  for(const r of rains){ const p=r.t/r.dur; const g=ctx.createRadialGradient(r.x,GY,4,r.x,GY,110); g.addColorStop(0,`rgba(180,76,255,${0.25*(1-p)})`); g.addColorStop(1,'rgba(180,76,255,0)'); ctx.fillStyle=g; ctx.fillRect(r.x-110,GY-60,220,80); }
-  const list=enemies.slice().sort((a,b)=>b.x-a.x);
-  for(const e of list){
+function drawEnemy(e){
     const mv=MON[e.type].mv, sz=monSize(e.type), s=Math.max(1,Math.round(e.scale*k))/k, w=sz.w*s, h=sz.h*s, y=enemyY(e), t=e.bob, ph=e.ph||0;
     const moving=(e.mov||runV>0)&&!e.dead, fr=Math.floor(t*(moving?2.6:1.6)), an=moving?'run':'idle';
     let sx=1, sy=1, by=0, rot=0;
@@ -116,7 +92,32 @@ function draw(){
       ctx.fillStyle='rgba(0,0,0,.7)'; ctx.fillRect(bx-1,byy-1,bw+2,e.boss?5:3.5);
       ctx.fillStyle=e.boss?'#f3b94a':e.elite?'#ff9a3a':'#e4364f'; ctx.fillRect(bx,byy,bw*Math.max(0,e.hp/e.max),e.boss?4:2);
     }
+}
+function draw(){
+  const th=themeOf(S.zone);
+  if(!layers||layerTheme!==th){ layers=genLayers(th); layerTheme=th; }
+  ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
+  const sx=shake?(Math.random()-.5)*shake:0, sy=shake?(Math.random()-.5)*shake:0;
+  ctx.setTransform(k,0,0,k,sx*k,sy*k);
+  ctx.drawImage(layers.sky,0,0,WW+4,WH);
+  drawTiled(layers.stars,scroll*0.03);
+  const mx=WW*0.8, my=46;
+  const mg=ctx.createRadialGradient(mx,my,4,mx,my,46); mg.addColorStop(0,'rgba(255,220,210,.35)'); mg.addColorStop(1,'rgba(255,220,210,0)');
+  ctx.fillStyle=mg; ctx.fillRect(mx-50,my-50,100,100);
+  ctx.fillStyle=th.moon; ctx.beginPath(); ctx.arc(mx,my,13,0,7); ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.12)'; ctx.fillRect(mx-5,my-4,4,3); ctx.fillRect(mx+3,my+3,3,3);
+  drawTiled(layers.far,scroll*0.15);
+  drawTiled(layers.mid,scroll*0.45);
+  drawTiled(layers.gr,scroll);
+  for(let i=0;i<4;i++){
+    const fx=((i*170-fogT*8-scroll*0.6)%(WW+200)+WW+200)%(WW+200)-100;
+    const fg=ctx.createRadialGradient(fx,GY-20,4,fx,GY-20,90);
+    fg.addColorStop(0,`rgba(${th.fog},.10)`); fg.addColorStop(1,`rgba(${th.fog},0)`);
+    ctx.fillStyle=fg; ctx.fillRect(fx-90,GY-110,180,140);
   }
+  for(const r of rains){ const p=r.t/r.dur; const g=ctx.createRadialGradient(r.x,GY,4,r.x,GY,110); g.addColorStop(0,`rgba(180,76,255,${0.25*(1-p)})`); g.addColorStop(1,'rgba(180,76,255,0)'); ctx.fillStyle=g; ctx.fillRect(r.x-110,GY-60,220,80); }
+  const list=enemies.slice().sort((a,b)=>b.x-a.x);
+  for(const e of list) drawEnemy(e);
   drawPet();
   if(imgReady) drawHero();
   for(const a of arrows) drawBolt(a);

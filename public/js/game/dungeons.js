@@ -1,6 +1,7 @@
 /* ---------- подземелья для группы живых игроков ----------
-   Сервер (server/dungeons.js) держит группы и считает бой; клиент опрашивает его раз в секунду,
-   пока игрок в группе и вкладка игры открыта (кто не опрашивает — «отошёл» и не наносит урон).
+   Сервер (server/dungeons.js) держит группы и ведёт бой в реальном времени; клиент получает кадры
+   потоком SSE (запасной путь — опрос раз в секунду) и рисует бой всей группы на главном холсте.
+   Пока вкладка игры скрыта, поток закрыт — герой «отошёл» и не атакует.
    Награда за победу выдаётся здесь один раз на runId, не больше DNG_DAY наград в сутки. */
 const DNG_INFO={
   goblin: {name:T('Логово гоблинов'),desc:T('Норы под Сумрачным лесом, где племя гоблинов прячет награбленное.'),loc:'forest',col:'#5fd39b',rar:1,
@@ -14,11 +15,16 @@ const DNG_INFO={
   heart:  {name:T('Сердце топей'),desc:T('Самая глубокая трясина. Здесь спит древний демон.'),loc:'blood',col:'#ff4a5a',rar:4,
            waves:[T('Болотные пиявки'),T('Утопленники'),T('Шаманы топей')],boss:T('Древний демон топей'),mobs:['leech','drowned','bog_shaman'],bossMob:'big_demon'},
 };
-const DNG_DAY=5, DNG_TAP=0.6;
-const DNG={dungeons:null,parties:[],mine:null,taps:0,key:'',err:'',busy:false,reward:null,listT:0,polling:false};
+const DNG_DAY=5;
+const DNG={dungeons:null,parties:[],mine:null,key:'',err:'',busy:false,reward:null,listT:0,polling:false,es:null,esOk:false,esErr:0,poll:false,hbT:0,live:false};
+/* умения в бою: у каждого класса своё + лечебное зелье у всех (cd как на сервере) */
+const DSK={nova:{name:T('Взрыв бездны'),cd:10,cls:'mage'},taunt:{name:T('Провокация'),cd:12,cls:'tank'},execute:{name:T('Смертельный удар'),cd:10,cls:'asn'},volley:{name:T('Град стрел'),cd:10,cls:'sam'},heal:{name:T('Лечебное зелье'),cd:20}};
+const CLS_DSK={mage:'nova',tank:'taunt',asn:'execute',sam:'volley'};
 const dngSt=()=>{ const s=S.dng||(S.dng={done:[],day:'',n:0}); const d=new Date().toISOString().slice(0,10); if(s.day!==d){ s.day=d; s.n=0; } return s; };
 const dngDef=id=>DNG.dungeons&&DNG.dungeons.find(d=>d.id===id);
-const meBody=()=>({hero:S.hero,lvl:S.lvl,best:S.best,dps:Math.round(st.dps())});
+function meBody(){ const b=buff.power; buff.power=0;
+  const o={hero:S.hero,lvl:S.lvl,best:S.best,dps:Math.round(st.dps()),atk:st.atk(),aps:st.aps(),crit:st.crit(),critM:st.critM(),hp:Math.round(st.maxHp())};
+  buff.power=b; return o; }
 const mmss=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
 async function dngReq(path,body){
   const r=await api('dng'+(path?'/'+path:''),body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
@@ -42,23 +48,37 @@ function dngGrant(m){
   DNG.reward={runId:m.runId,lines}; SND.play('win'); save();
 }
 
-/* ---------- опрос сервера ---------- */
+/* ---------- связь с сервером: поток SSE, запасной опрос ---------- */
 function dngKey(m){ return m?[m.id,m.state,m.leader,m.stage,m.members.map(x=>x.uid+(x.on?1:0)).join(',')].join('|'):''; }
 function dngSet(m){
-  const prev=DNG.mine; DNG.mine=m;
+  DNG.mine=m;
+  if(m) dngConnect(); else dngDisconnect();
   if(m&&m.state==='won') dngGrant(m);
-  if(m&&m.state==='fight'&&(!prev||prev.state!=='fight')){ banner(T('Подземелье'),T('Бой начался!'),1.6); SND.play('boss'); if(S.tab!=='dng'||!sheetOpen){ S.tab='dng'; $('list').scrollTop=0; setSheet(true); } }
-  const k=dngKey(m); if(k!==DNG.key){ DNG.key=k; if(sheetOpen&&S.tab==='dng') renderPanel(); } else dngUpdate();
+  if(m&&m.state==='fight'&&!DNG.live) dngLiveStart(m);
+  if(DNG.live&&(!m||m.state!=='fight')) dngLiveEnd(m);
+  if(DNG.live) dngHudParty();
+  const k=dngKey(m); if(k!==DNG.key){ DNG.key=k; if(sheetOpen&&S.tab==='dng') renderPanel(); }
   $('dngDot').hidden=!m;
 }
-async function dngLoad(){ try{ const j=await dngReq(''); DNG.dungeons=j.dungeons; DNG.parties=j.parties||[]; DNG.err=''; DNG.key='~'; dngSet(j.mine); }
+function dngConnect(){
+  if(DNG.es||DNG.poll||!DNG.mine||document.hidden||typeof EventSource==='undefined'){ if(typeof EventSource==='undefined') DNG.poll=true; return; }
+  const es=new EventSource('api/dng/stream'+(AUTH.token?'?t='+encodeURIComponent(AUTH.token):'')); DNG.es=es;
+  es.addEventListener('view',ev=>{ DNG.esOk=true; DNG.esErr=0; const v=JSON.parse(ev.data); if(!v){ dngDisconnect(); DNG.mine=null; dngLoad(); return; } dngSet(v); });
+  es.addEventListener('f',ev=>{ DNG.esOk=true; dngFrame(JSON.parse(ev.data)); });
+  es.onerror=()=>{ DNG.esErr++; if(!DNG.esOk&&DNG.esErr>=3){ dngDisconnect(); DNG.poll=true; } };   // поток не проходит — опрашиваем
+}
+function dngDisconnect(){ if(DNG.es){ DNG.es.close(); DNG.es=null; } }
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) dngDisconnect(); else if(DNG.mine) dngConnect(); });
+async function dngLoad(){ try{ const j=await dngReq(''); DNG.dungeons=j.dungeons; DNG.parties=j.parties||[]; DNG.err=''; DNG.key='~'; dngSet(j.mine); if(j.f) dngFrame(j.f); }
   catch(e){ DNG.err=T('Нет связи с сервером'); if(sheetOpen&&S.tab==='dng') renderPanel(); } }
 async function dngPoll(){
   if(DNG.polling||document.hidden) return;
   if(!DNG.mine){ if(sheetOpen&&S.tab==='dng'&&Date.now()-DNG.listT>5000){ DNG.listT=Date.now(); dngLoad(); } return; }
-  DNG.polling=true; const taps=Math.min(DNG.taps,12); DNG.taps-=taps;
-  try{ const j=await dngReq('poll',{dps:Math.round(st.dps()),taps}); if(!j.mine){ DNG.parties=j.parties||[]; DNG.key='~'; } dngSet(j.mine); }
-  catch(e){ DNG.taps+=taps; }
+  // с потоком — только редкий «пульс» в лобби (свежие параметры героя); без потока — каждую секунду
+  if(!DNG.poll&&(DNG.mine.state!=='lobby'||Date.now()-DNG.hbT<4000)) return;
+  DNG.polling=true; DNG.hbT=Date.now();
+  try{ const j=await dngReq('poll',meBody()); if(!j.mine){ DNG.parties=j.parties||[]; DNG.key='~'; } dngSet(j.mine); if(j.f&&DNG.poll) dngFrame(j.f); }
+  catch(e){}
   finally{ DNG.polling=false; }
 }
 setInterval(dngPoll,1000);
@@ -100,17 +120,8 @@ function dngLobbyHTML(m){
   h+=`<div class="dgbtns"><button class="sec-btn" data-dgcall="1">📣 ${T("Позвать в чат")}</button><button class="sec-btn" data-dgleave="1">${T("Покинуть группу")}</button></div>`;
   return h;
 }
-function dngFightHTML(m){
-  const d=dngDef(m.dg), I=DNG_INFO[m.dg], st4=Math.min(m.stage,3), boss=st4===3;
-  let h=`<div class="dgfight" style="--dc:${I.col}"><div class="dgftop"><b>${I.name}</b><span class="dgtime"><i id="dgTimeBar" style="width:${100*(m.left||0)/d.limit}%"></i><em id="dgTime">${mmss(m.left||0)}</em></span></div>
-    <div class="dgstages">${[0,1,2,3].map(i=>`<span class="${i<m.stage?'done':i===st4?'cur':''}">${i===3?'☠':['I','II','III'][i]}</span>`).join('<i></i>')}</div>
-    <div class="dgenemy ${boss?'boss':''}"><img src="${monIcon(boss?I.bossMob:I.mobs[st4],boss)}" alt=""><b>${boss?I.boss:I.waves[st4]}</b>
-      <div class="dghp"><i id="dgHpBar" style="width:${100*m.hp[st4]/m.max[st4]}%"></i><em id="dgHp">${fmt(m.hp[st4])} / ${fmt(m.max[st4])}</em></div></div>
-    <button class="dgtap" id="dgTap">⚔ ${T("Атаковать!")}<small>${T("каждое нажатие — дополнительный урон")}</small></button>
-    <div class="dgsec">${T("Урон группы")}</div><div class="dgmeter" id="dgMeter">${dngMeterHTML(m)}</div></div>
-    <div class="dgbtns"><button class="sec-btn" data-dgleave="1">${T("Сбежать из боя")}</button></div>`;
-  return h;
-}
+function dngFightHTML(m){ const I=DNG_INFO[m.dg];
+  return `<div class="dgres" style="--dc:${I.col}"><img src="${monIcon(I.bossMob,true)}" alt=""><b style="color:var(--parch)">${T("Бой идёт")}</b><small>${I.name}</small></div><button class="crbtn" data-dgback="1">⚔ ${T("Вернуться в бой")}</button>`; }
 function dngMeterHTML(m){ const top=Math.max(1,...m.members.map(x=>x.dmg));
   return [...m.members].sort((a,b)=>b.dmg-a.dmg).map(x=>`<div class="dgmr ${x.on?'':'off'}"><img src="${HUDP[x.hero]}" alt=""><span class="bar"><i style="width:${100*x.dmg/top}%;background:${CLS_COL[x.hero]}"></i><b>${esc(x.name)}${x.on?'':` · ${T('отошёл')}`}</b><em>${fmt(x.dmg)}</em></span></div>`).join(''); }
 function dngResultHTML(m){
@@ -127,25 +138,14 @@ function dngHTML(){
   if(!m) return err+dngListHTML();
   return m.state==='lobby'?dngLobbyHTML(m):m.state==='fight'?dngFightHTML(m):dngResultHTML(m);
 }
-function dngUpdate(){   // обновить цифры боя без перерисовки (чтобы не сбивать нажатия)
-  const m=DNG.mine; if(!m||!sheetOpen||S.tab!=='dng') return;
-  if(m.state==='fight'){ const d=dngDef(m.dg), i=Math.min(m.stage,3);
-    const tb=$('dgTimeBar'); if(tb){ tb.style.width=100*(m.left||0)/d.limit+'%'; $('dgTime').textContent=mmss(m.left||0); }
-    const hb=$('dgHpBar'); if(hb){ hb.style.width=100*m.hp[i]/m.max[i]+'%'; $('dgHp').textContent=`${fmt(m.hp[i])} / ${fmt(m.max[i])}`; }
-    const mt=$('dgMeter'); if(mt) mt.innerHTML=dngMeterHTML(m); }
-}
 $('list').addEventListener('click',ev=>{
-  const t=ev.target.closest('#dgTap');
-  if(t){ const m=DNG.mine; if(!m||m.state!=='fight') return; DNG.taps++; SND.play('hit');
-    const me=m.members.find(x=>x.uid===m.me), f=document.createElement('i'); f.className='dgfl'; f.textContent='+'+fmt((me?me.dps:0)*DNG_TAP);
-    f.style.left=(20+Math.random()*60)+'%'; t.appendChild(f); setTimeout(()=>f.remove(),800);
-    t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit'); return; }
   const g=a=>ev.target.closest(`[data-${a}]`);
   let b;
   if((b=g('dgnew'))&&!b.disabled) return dngAct('create',Object.assign({dg:b.dataset.dgnew},meBody()));
   if((b=g('dgjoin'))&&!b.disabled) return dngAct('join',Object.assign({id:b.dataset.dgjoin},meBody()));
   if((b=g('dgstart'))&&!b.disabled) return dngAct('start',{});
   if(g('dgagain')) return dngAct('again',{});
+  if(g('dgback')){ setSheet(false); return; }
   if((b=g('dgkick'))) return dngAct('kick',{uid:b.dataset.dgkick});
   if((b=g('dgleave'))){ if(DNG.mine&&DNG.mine.state==='fight'&&!b.dataset.sure){ b.dataset.sure=1; b.textContent=T('Точно сбежать? Награды не будет'); return; } return dngAct('leave',{}); }
   if(g('dgcall')){ const m=DNG.mine; if(!m) return; const d=dngDef(m.dg);

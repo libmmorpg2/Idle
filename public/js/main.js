@@ -15,8 +15,8 @@ function loop(now){
   try{
     if(cv.height<20||cv.width<20) resize();
     let sdt=dt; if(hitStop>0){ hitStop-=dt; sdt*=0.12; }
-    update(sdt*(S.fast?2:1));
-    if(cv.height>=20 && cv.width>=20) draw();
+    if(typeof DNG!=='undefined'&&DNG.live) dngTick(dt);   // живой бой в подземелье вместо обычного
+    else { update(sdt*(S.fast?2:1)); if(cv.height>=20 && cv.width>=20) draw(); }
     hudAcc+=dt; panelAcc+=dt; saveAcc+=dt;
     if(hudAcc>0.08){hudAcc=0;hud();}
     if(panelAcc>0.3){panelAcc=0;panelTick();}
