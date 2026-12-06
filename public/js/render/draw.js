@@ -1,7 +1,7 @@
 /* ---------- drawing ---------- */
 function drawTiled(c,off){
   let x=-((off%TW)+TW)%TW;
-  for(;x<WW;x+=TW) ctx.drawImage(c,Math.round(x*k)/k,0);
+  for(;x<WW;x+=TW) ctx.drawImage(c,Math.round(x*k)/k,0,TW,c.height/LS);
 }
 function heroFrame(){
   const a=FR[hero.anim]; const n=a.length;

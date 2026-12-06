@@ -132,9 +132,9 @@ function dngDraw(){
   const L=LV.layers, sx=LV.shake?(Math.random()-.5)*LV.shake:0, sy=LV.shake?(Math.random()-.5)*LV.shake:0, t=performance.now()/1000;
   ctx.setTransform(1,0,0,1,0,0); ctx.setTransform(k,0,0,k,sx*k,sy*k); ctx.imageSmoothingEnabled=false;
   ctx.drawImage(L.sky,0,0,WW+4,WH);
-  ctx.drawImage(L.far,0,0); ctx.drawImage(L.far,TW,0);
-  ctx.drawImage(L.mid,0,0); ctx.drawImage(L.mid,TW,0);
-  ctx.drawImage(L.gr,0,0); ctx.drawImage(L.gr,TW,0);
+  ctx.drawImage(L.far,0,0,TW,L.far.height/LS); ctx.drawImage(L.far,TW,0,TW,L.far.height/LS);
+  ctx.drawImage(L.mid,0,0,TW,L.mid.height/LS); ctx.drawImage(L.mid,TW,0,TW,L.mid.height/LS);
+  ctx.drawImage(L.gr,0,0,TW,L.gr.height/LS); ctx.drawImage(L.gr,TW,0,TW,L.gr.height/LS);
   // подземелье: темнота сверху и факелы
   const dk=ctx.createLinearGradient(0,0,0,GY); dk.addColorStop(0,'rgba(6,2,10,.88)'); dk.addColorStop(1,'rgba(6,2,10,.35)'); ctx.fillStyle=dk; ctx.fillRect(0,0,WW,GY);
   ctx.fillStyle='rgba(6,2,10,.25)'; ctx.fillRect(0,GY,WW,WH-GY);

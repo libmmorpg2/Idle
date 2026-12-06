@@ -5,7 +5,17 @@ let k=1, WW=400, HX=80, DPR=1;
 let layers=null, layerTheme=null;
 
 function seeded(seed){ return ()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; }; }
-function makeLayer(){ const c=document.createElement('canvas'); c.width=TW; c.height=WH; return c; }
+const LS=2; // слои рисуются в 2x: запечённые в Blender картинки идут 1:1
+function makeLayer(){ const c=document.createElement('canvas'); c.width=TW*LS; c.height=Math.ceil(WH*LS); c.getContext('2d').setTransform(LS,0,0,LS,0,0); return c; }
+/* запечённые слои локаций (tools/blender/render_locations.py): far/mid/ground, 480 ед. в ширину, 2x */
+const LOC_IDS=['forest','ash','moon','shadow','blood'];
+const BAKED={};
+(function(){ LOC_IDS.forEach(id=>{ const b=BAKED[id]={n:0};
+  for(const n of ['far','mid','ground']){ const im=new Image(); im.onload=()=>{ if(++b.n===3){ b.ok=true; layers=null; if(typeof LV!=='undefined') LV.layers=null; } }; im.src='assets/img/loc/'+id+'/'+n+'.webp'; b[n]=im; } }); })();
+function bakedLayer(im,top){ const c=makeLayer(), x=c.getContext('2d'); const h=im.height/LS;
+  x.imageSmoothingEnabled=true; x.drawImage(im,0,top,TW,h);
+  if(top+h<WH) x.drawImage(im,0,im.height-2,im.width,2,0,top+h-0.5,TW,WH-top-h+1);
+  return c; }
 function genLayers(th){
   const r=seeded(th.name.length*7919+13);
   const sky=document.createElement('canvas'); sky.width=64; sky.height=WH;
@@ -45,6 +55,8 @@ function genLayers(th){
   const props=[]; const pk=AMB[THEMES.indexOf(th)]||AMB[0];
   for(let i=0;i<16;i++) props.push({x:r()*TW,y:GY+(r()<0.55?0:6+r()*Math.max(8,WH-GY-30)),s:1.1+r()*0.9,ph:r()*7,k:pk.props});
   const grass=[]; for(let i=0;i<TW;i+=3+Math.floor(r()*4)) grass.push({x:i,h:2+r()*4,ph:r()*7,c:r()<.5});
+  const bk=BAKED[LOC_IDS[THEMES.indexOf(th)]];
+  if(bk&&bk.ok) return {sky,stars,far:bakedLayer(bk.far,GY+10-bk.far.height/LS),mid:bakedLayer(bk.mid,GY+10-bk.mid.height/LS),gr:bakedLayer(bk.ground,GY-14),th,clouds,props,grass,baked:true};
   return {sky,stars,far,mid,gr,th,clouds,props,grass};
 }
 
